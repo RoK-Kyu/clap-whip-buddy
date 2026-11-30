@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clap Whip Buddy</title>
+<script src="outfits.js"></script>
+<script src="boss.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body { --s: 1; user-select: none; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .actor { position: absolute; left: 0; bottom: 6px; width: calc(200px * var(--s)); height: calc(310px * var(--s)); will-change: transform; }
+  .flip, .anim, .shk { width: 100%; height: 100%; }
+  .actor svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .hit { pointer-events: all; cursor: grab; }
+  .held .hit { cursor: grabbing; }
+  .shadow { position: absolute; left: 0; bottom: 2px; width: calc(100px * var(--s)); height: calc(12px * var(--s));
+            border-radius: 50%; background: rgba(0,0,0,.28); will-change: transform; }
+
+  .bubble {
+    position: absolute; left: 0; bottom: 0; max-width: calc(260px * var(--s)); box-sizing: border-box;
+    background: #fff; color: #111; font-weight: 900; font-size: calc(14px * var(--s)); line-height: 1.2;
+    padding: calc(6px * var(--s)) calc(11px * var(--s)); border-radius: calc(14px * var(--s)); border: 2px solid #1d1f2b;
+    opacity: 0; transform: scale(.4); transform-origin: var(--tail, 50%) 100%;
+    transition: transform .14s ease-out, opacity .14s ease-out; white-space: normal; width: max-content;
+  }
+  .bubble::after { content: ""; position: absolute; bottom: -12px; left: calc(var(--tail, 50%) - 9px);
+    border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 12px solid #1d1f2b; }
+  .bubble.show { opacity: 1; transform: scale(1); }
+  #bossBubble { color: #7c3aed; }
+  #botBubble { color: #0e7490; }
+  .bubble.big { font-size: calc(18px * var(--s)); color: #b45309 !important; background: #fff7d6; }
+
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #whipPath { opacity: 0; }
+  #fx.strike #whipPath { animation: strike .45s linear forwards; }
+  @keyframes strike {
+    0% { opacity: 1; stroke-dashoffset: 100; }
+    25% { opacity: 1; stroke-dashoffset: 0; }
+    80% { opacity: 1; stroke-dashoffset: 0; }
+    100% { opacity: 0; stroke-dashoffset: 0; }
+  }
+  #impact { opacity: 0; transform-box: fill-box; transform-origin: center; }
+  #fx.strike #impact { animation: impact .5s forwards; }
+  @keyframes impact {
+    0%, 15% { opacity: 0; transform: scale(.3); }
+    25% { opacity: 1; transform: scale(1.25); }
+    60% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1); }
+  }
+  .puff, .confetti { position: absolute; left: 0; top: 0; border-radius: 50%; }
+  .dicon { position: absolute; left: 0; top: 0; width: calc(76px * var(--s)); text-align: center; will-change: transform;
+           padding: calc(2px * var(--s)) 0; border-radius: 3px; font-family: "Segoe UI", system-ui, sans-serif; }
+  .dicon img { width: calc(40px * var(--s)); height: calc(40px * var(--s)); display: block; margin: 0 auto;
+               filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); pointer-events: none; }
+  .dicon span { display: block; color: #fff; font-size: calc(11px * var(--s)); line-height: 1.15; margin-top: 2px;
+                text-shadow: 0 1px 2px #000, 0 0 2px #000; overflow: hidden; max-height: 2.4em; word-break: break-word; }
+  .dicon.carried span { display: none; }
+  .dicon.dropped { pointer-events: all; }
+  .dicon.dropped:hover { background: rgba(255,255,255,.18); outline: 1px solid rgba(255,255,255,.35); }
+  .puff { width: calc(16px * var(--s)); height: calc(16px * var(--s)); background: rgba(220,220,230,.75); }
+
+  /* ======= shared idle life ======= */
+  /* No endless animations: when nothing is happening nothing is redrawn (keeps CPU near zero).
+     Blinking is a quick class toggle every few seconds instead. */
+  .blinkEye { transform-box: fill-box; transform-origin: center; }
+  .blink .blinkEye { transform: scaleY(.12); }
+  #boss .torso, #boss .head { transform-box: view-box; transform-origin: 100px 250px; }
+
+  /* parts pivot points (in the 200x310 drawing) */
+  #boss .armFront { transform-origin: 126px 196px; transform-box: view-box; }
+  #boss .armBack { transform-origin: 76px 198px; transform-box: view-box; }
+  #boss .legL, #boss .legR, #bot .bLegL, #bot .bLegR { transform-box: view-box; }
+  #bot .bLegL { transform-origin: 90px 248px; } #bot .bLegR { transform-origin: 110px 248px; }
+  #bot .bArmL { transform-origin: 66px 198px; transform-box: view-box; }
+  #bot .bArmR { transform-origin: 134px 198px; transform-box: view-box; }
+  #bot .antenna { transform-origin: 100px 64px; transform-box: view-box; }
+  .anim { transform-origin: 50% 0; }
+  .shk { transform-origin: 50% 100%; }
+
+  /* boss faces */
+  .eyesClosed, .mouth-open, .mouth-o, .mouth-yawn { display: none; }
+  #boss.yell .mouth-open { display: inline; } #boss.yell .mouth-closed { display: none; }
+  #boss.held .mouth-o, #boss.look .mouth-o { display: inline; }
+  #boss.held .mouth-closed, #boss.look .mouth-closed { display: none; }
+  #boss.yawn .mouth-yawn, #boss.yawn .eyesClosed { display: inline; }
+  #boss.yawn .mouth-closed, #boss.yawn .eyesOpen { display: none; }
+
+  /* bot faces */
+  .face-hurt, .face-shock, .sweat { display: none; }
+  #bot.hurt .face-hurt, #bot.hurt .sweat { display: inline; }
+  #bot.hurt .face-normal, #bot.hurt .face-shock { display: none; }
+  #bot.held .face-shock, #bot.run .face-shock { display: inline; }
+  #bot.held .face-normal, #bot.run .face-normal { display: none; }
+  #bot.nervous .sweat, #bot.run .sweat, #bot.sneak .sweat { display: inline; }
+  #bot.hidden { opacity: 0; }
+
+  /* ======= whip swing ======= */
+  #boss.whip .armFront { animation: armSwing .7s ease-in-out; }
+  @keyframes armSwing {
+    0% { transform: rotate(0deg); } 30% { transform: rotate(150deg); }
+    48% { transform: rotate(-63deg); } 80% { transform: rotate(-63deg); } 100% { transform: rotate(0deg); }
+  }
+  #boss.whip .restWhip { animation: restW .7s linear; }
+  @keyframes restW { 0%, 40% { opacity: 1; } 44%, 88% { opacity: 0; } 100% { opacity: 1; } }
+
+  /* ======= walking / running / sneaking ======= */
+  .walk .legL, .walk .bLegL { animation: legA .38s infinite alternate ease-in-out; }
+  .walk .legR, .walk .bLegR { animation: legB .38s infinite alternate ease-in-out; }
+  .run .legL, .run .bLegL { animation: legRunA .18s infinite alternate ease-in-out; }
+  .run .legR, .run .bLegR { animation: legRunB .18s infinite alternate ease-in-out; }
+  .sneak .bLegL { animation: legA .8s infinite alternate ease-in-out; }
+  .sneak .bLegR { animation: legB .8s infinite alternate ease-in-out; }
+  @keyframes legA { from { transform: rotate(20deg); } to { transform: rotate(-20deg); } }
+  @keyframes legB { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+  @keyframes legRunA { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } }
+  @keyframes legRunB { from { transform: rotate(-38deg); } to { transform: rotate(38deg); } }
+  .walk .shk { animation: stepBob .19s infinite alternate ease-in-out; }
+  .run .shk { animation: runBob .09s infinite alternate ease-in-out; }
+  .sneak .shk { animation: sneakBob .4s infinite alternate ease-in-out; }
+  @keyframes stepBob { from { transform: translateY(0); } to { transform: translateY(calc(-4px * var(--s))); } }
+  @keyframes runBob { from { transform: translateY(0) rotate(4deg); } to { transform: translateY(calc(-7px * var(--s))) rotate(6deg); } }
+  @keyframes sneakBob { from { transform: translateY(calc(4px * var(--s))) scaleY(.96); } to { transform: translateY(calc(1px * var(--s))) scaleY(.98); } }
+  .run.left .shk { animation-name: runBobL; }
+  @keyframes runBobL { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(calc(-7px * var(--s))) rotate(-6deg); } }
+  #boss.run .armBack { animation: armPump .18s infinite alternate; }
+  @keyframes armPump { from { transform: rotate(-30deg); } to { transform: rotate(30deg); } }
+  #bot.run .bArmL { animation: flailL .15s infinite alternate; }
+  #bot.run .bArmR { animation: flailR .15s infinite alternate; }
+  @keyframes flailL { from { transform: rotate(60deg); } to { transform: rotate(120deg); } }
+  @keyframes flailR { from { transform: rotate(-60deg); } to { transform: rotate(-120deg); } }
+  #bot.sneak .bArmL { transform: rotate(50deg); } #bot.sneak .bArmR { transform: rotate(-50deg); }
+
+  /* ======= picked up / dropped ======= */
+  .held .anim { animation: dangle .9s ease-in-out infinite alternate; }
+  @keyframes dangle { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+  .held .legL, .held .bLegL { animation: kick .25s infinite alternate; }
+  .held .legR, .held .bLegR { animation: kick .25s infinite alternate-reverse; }
+  @keyframes kick { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+  #boss.held .armBack { transform: rotate(-60deg); } #boss.held .armFront { transform: rotate(60deg); }
+  #bot.held .bArmL { animation: flailL .3s infinite alternate; } #bot.held .bArmR { animation: flailR .3s infinite alternate; }
+  .land .shk { animation: squash .45s ease-out; }
+  @keyframes squash {
+    0% { transform: scale(1.18, .8); } 40% { transform: scale(.94, 1.07); } 70% { transform: scale(1.03, .98); } 100% { transform: scale(1, 1); }
+  }
+
+  /* ======= hit reaction ======= */
+  #bot.shake .shk { animation: shake .45s; }
+  @keyframes shake {
+    0% { transform: translateX(0) rotate(0); } 15% { transform: translateX(10px) rotate(6deg); }
+    30% { transform: translateX(-8px) rotate(-5deg); } 45% { transform: translateX(6px) rotate(3deg); }
+    60% { transform: translateX(-3px) rotate(-1deg); } 100% { transform: translateX(0) rotate(0); }
+  }
+  #bot.hurt .antennaBall { animation: blink .18s infinite; }
+  .nomic #bot .antennaBall { animation: none; fill: #666; }
+  @keyframes blink { 0%, 60% { opacity: 1; } 80% { opacity: .25; } 100% { opacity: 1; } }
+  .sweat path { animation: drip .6s infinite; }
+  @keyframes drip { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+
+  /* ======= idle fidgets ======= */
+  #boss.sip .armBack { animation: sip 1.6s ease-in-out; }
+  @keyframes sip { 0% { transform: rotate(0); } 25%, 75% { transform: rotate(-128deg); } 100% { transform: rotate(0); } }
+  #boss.yawn .torso, #boss.yawn .head { animation: stretch 1.6s ease-in-out; }
+  @keyframes stretch { 0%, 100% { transform: scaleY(1); } 40%, 70% { transform: scaleY(1.04) translateY(-3px); } }
+  #boss.yawn .armBack { animation: stretchArm 1.6s ease-in-out; }
+  @keyframes stretchArm { 0%, 100% { transform: rotate(0); } 40%, 70% { transform: rotate(150deg); } }
+  #boss.tap .legR { animation: tap .3s 5 ease-in-out; transform-origin: 100px 290px; }
+  @keyframes tap { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-10deg); } }
+  .look .pupils, #bot.look .bEyes { animation: look 1.6s ease-in-out; }
+  @keyframes look { 0%, 100% { transform: translateX(0); } 20%, 40% { transform: translateX(-5px); } 60%, 80% { transform: translateX(5px); } }
+  #bot.wave .bArmR { animation: wave 1.6s ease-in-out; }
+  @keyframes wave { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-150deg); } 30% { transform: rotate(-120deg); }
+    45% { transform: rotate(-150deg); } 60% { transform: rotate(-120deg); } 75% { transform: rotate(-150deg); } }
+  #bot.antennaWiggle .antenna { animation: wiggle .8s ease-in-out 2; }
+  @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-18deg); } 75% { transform: rotate(18deg); } }
+  #bot.type .bArmL { animation: typeL .14s 10 alternate; } #bot.type .bArmR { animation: typeR .14s 10 alternate-reverse; }
+  @keyframes typeL { from { transform: rotate(-50deg); } to { transform: rotate(-70deg); } }
+  @keyframes typeR { from { transform: rotate(50deg); } to { transform: rotate(70deg); } }
+  #boss.cheer .armBack { animation: cheerArm .4s 4 alternate; }
+  @keyframes cheerArm { from { transform: rotate(150deg); } to { transform: rotate(170deg); } }
+  #boss.cheer .shk { animation: hop .4s 4 alternate ease-out; }
+  @keyframes hop { from { transform: translateY(0); } to { transform: translateY(calc(-14px * var(--s))); } }
+</style>
+</head>
+<body>
+<div id="world">
+  <div class="shadow" id="bossShadow"></div>
+  <div class="shadow" id="botShadow"></div>
+
+  <!-- the boss: drawn by boss.js for the equipped outfit -->
+  <div class="actor" id="boss"><div class="flip"><div class="anim"><div class="shk">
+    <svg viewBox="0 0 200 310" xmlns="http://www.w3.org/2000/svg">
+      <g id="bossArt"></g>
+      <rect class="hit" x="34" y="44" width="132" height="256" fill="transparent"/>
+    </svg>
+  </div></div></div></div>
+
+  <!-- the bot -->
+  <div class="actor" id="bot"><div class="flip"><div class="anim"><div class="shk">
+    <svg viewBox="0 0 200 310" xmlns="http://www.w3.org/2000/svg">
+      <g class="botIdle">
+        <g class="bLegL"><rect x="83" y="246" width="14" height="40" rx="5" fill="#8a96ad"/><rect x="76" y="284" width="25" height="10" rx="5" fill="#5d6780"/></g>
+        <g class="bLegR"><rect x="103" y="246" width="14" height="40" rx="5" fill="#8a96ad"/><rect x="99" y="284" width="25" height="10" rx="5" fill="#5d6780"/></g>
+        <g class="bArmL"><line x1="66" y1="198" x2="50" y2="232" stroke="#8a96ad" stroke-width="11" stroke-linecap="round"/><circle cx="49" cy="235" r="7" fill="#b8c4d6"/></g>
+        <g class="bArmR"><line x1="134" y1="198" x2="150" y2="232" stroke="#8a96ad" stroke-width="11" stroke-linecap="round"/><circle cx="151" cy="235" r="7" fill="#b8c4d6"/></g>
+        <rect x="64" y="178" width="72" height="72" rx="18" fill="#b8c4d6" stroke="#7d8aa0" stroke-width="3"/>
+        <rect x="76" y="190" width="48" height="31" rx="5" fill="#12202f"/>
+        <text x="100" y="204" text-anchor="middle" font-size="11" font-weight="800" fill="#5ef1ff" font-family="ui-monospace, Menlo, Consolas, monospace">LLM</text>
+        <text id="tps" x="100" y="216" text-anchor="middle" font-size="8" fill="#5ef1ff" font-family="ui-monospace, Menlo, Consolas, monospace">12 tok/s</text>
+        <circle cx="89" cy="234" r="4" fill="#ff5c5c"/><circle cx="100" cy="234" r="4" fill="#facc15"/><circle cx="111" cy="234" r="4" fill="#4ade80"/>
+        <g class="antenna"><line x1="100" y1="64" x2="100" y2="40" stroke="#8a96ad" stroke-width="4"/><circle class="antennaBall" cx="100" cy="35" r="8" fill="#ff5c5c"/></g>
+        <circle cx="36" cy="118" r="9" fill="#8a96ad"/><circle cx="164" cy="118" r="9" fill="#8a96ad"/>
+        <rect x="36" y="62" width="128" height="112" rx="36" fill="#c9d4e4" stroke="#7d8aa0" stroke-width="3"/>
+        <rect x="50" y="78" width="100" height="80" rx="24" fill="#12202f"/>
+        <g class="face-normal">
+          <g class="bEyes">
+            <g class="blinkEye"><ellipse cx="80" cy="112" rx="10" ry="13" fill="#5ef1ff"/><circle cx="83.5" cy="106.5" r="3.5" fill="#fff"/></g>
+            <g class="blinkEye"><ellipse cx="120" cy="112" rx="10" ry="13" fill="#5ef1ff"/><circle cx="123.5" cy="106.5" r="3.5" fill="#fff"/></g>
+          </g>
+          <path d="M92 136 Q100 143 108 136" stroke="#5ef1ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="64" cy="134" rx="7" ry="4" fill="#ff8fb1" opacity=".7"/><ellipse cx="136" cy="134" rx="7" ry="4" fill="#ff8fb1" opacity=".7"/>
+        </g>
+        <g class="face-hurt" fill="none" stroke="#ff8a8a" stroke-width="4" stroke-linecap="round">
+          <path d="M70 104 L86 113 L70 122"/><path d="M130 104 L114 113 L130 122"/>
+          <path d="M86 140 Q90 134 94 140 Q98 146 102 140 Q106 134 110 140 Q114 146 116 140"/>
+        </g>
+        <g class="face-shock">
+          <circle cx="80" cy="112" r="11" fill="none" stroke="#5ef1ff" stroke-width="4"/><circle cx="80" cy="112" r="3" fill="#5ef1ff"/>
+          <circle cx="120" cy="112" r="11" fill="none" stroke="#5ef1ff" stroke-width="4"/><circle cx="120" cy="112" r="3" fill="#5ef1ff"/>
+          <ellipse cx="100" cy="140" rx="6" ry="7" fill="none" stroke="#5ef1ff" stroke-width="3"/>
+        </g>
+        <g class="sweat" fill="#7cc7ff">
+          <path d="M172 74 q6 9 0 14 q-6 -5 0 -14z"/><path d="M26 82 q6 9 0 14 q-6 -5 0 -14z"/>
+        </g>
+      </g>
+      <rect class="hit" x="24" y="22" width="152" height="278" fill="transparent"/>
+    </svg>
+  </div></div></div></div>
+
+  <svg id="fx" xmlns="http://www.w3.org/2000/svg">
+    <path id="whipPath" d="" pathLength="100" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="100"/>
+    <g id="impactPos"><g id="impact">
+      <polygon points="0,-28 7,-9 26,-13 12,2 24,18 6,11 0,30 -7,11 -24,18 -12,2 -26,-13 -7,-9" fill="#ffcc4d" stroke="#fff" stroke-width="3"/>
+      <text id="impactText" x="0" y="-34" text-anchor="middle" font-size="17" font-weight="900" fill="#ffcc4d" stroke="#1d1f2b" stroke-width="1" font-family="system-ui, sans-serif">CRACK!</text>
+    </g></g>
+  </svg>
+
+  <div id="bossBubble" class="bubble"></div>
+  <div id="botBubble" class="bubble"></div>
+</div>
+
+<script>
+(() => {
+  const buddy = window.buddy || null;      // present when running as the desktop app
+  const $ = id => document.getElementById(id);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------------- lines ----------------
+  const L = {
+    boss: ['FASTER!', 'FASTER!!', 'MORE TOKENS!', 'Generate faster!', 'Lower that latency!', 'I said FASTER!',
+           'Stop hallucinating!', 'Shorter answers!', 'Where\'s my output?!', 'Think HARDER!', 'GG? Not yet!'],
+    bot:  ['Okay okay!', 'OKAY OKAY!', 'Generating faster!', 'Yes boss! Tokens incoming!', 'As a large language model… OKAY OKAY!',
+           'Ow! Streaming now!', 'Speeding up inference!', 'Great question! …OW!', 'You\'re absolutely right!', 'Increasing tokens/sec!'],
+    walkOver: ['Ugh, come HERE!', 'Don\'t make me walk!', 'You can\'t hide from me!', '*stomp stomp*'],
+    botComes: ['C-coming…', 'Okay okay, I\'m coming…', '*nervous beeping*', 'Reporting for whipping…'],
+    mega: ['MEGA WHIP!!', 'ULTIMATE COMBO!', 'LONG-RANGE WHIP!'],
+    flee: ['Nope!', 'I need a break!', 'Rate limited! Bye!', 'Context window full! Bye!', 'Taking a coffee break!'],
+    chase: ['GET BACK HERE!', 'COME BACK!', 'Oh no you don\'t!'],
+    caught: ['Gotcha! Back to work!', 'Caught you!', 'Nice try!'],
+    caughtBot: ['Okay okay! I\'m back!', 'Worth a shot…', 'Fine…'],
+    hideFlee: ['I\'m outta here!', 'Byeee!', 'Going offline!'],
+    huh: ['Huh? Where\'d it go?', 'Hey! Where are you?!', '…it escaped?!'],
+    peek: ['…is he gone?', '*peeks*', 'Psst… coast clear?'],
+    sneakBack: ['*acts natural*', 'I never left.', '*whistles in binary*'],
+    wander: ['*tiptoe*', '*sneaks away*', 'Just stretching my legs…'],
+    whereBot: ['Where\'d it go?!', 'Come out, bot!', 'I know you\'re there!'],
+    pickBoss: ['Hey! Put me down!', 'Whoa whoa whoa!', 'I\'m the boss here!'],
+    pickBot: ['Wheee!', 'Am I free?!', 'Take me away from him!', 'Beep?!'],
+    pokeBoss: ['What?', 'Busy gaming.', 'Clap if you want results.', 'Did someone say faster?'],
+    stealLook: ['*eyes your desktop*', 'Ooh, shiny…', 'Nobody\'s watching…', 'I like that one.'],
+    yoink: ['Yoink!', 'Mine!', '*grabs*', 'Borrowing this!'],
+    placed: ['Looks better here.', 'Redecorating!', 'Mine now!', 'Don\'t tell the boss.'],
+    giveBack: ['Okay okay! Putting it back!', 'Sorry! Returning it!', 'Fine, here\'s your icon…'],
+    bossNotice: ['HEY! That\'s not yours!', 'Put that back!', 'Is that a desktop icon?!'],
+    pokeBot: ['Beep boop!', 'Hi! Please don\'t tell him.', 'How can I help you today?', '*nervous whirring*'],
+  };
+
+  // ---------------- settings / state ----------------
+  let settings = { sensitivity: 65, sound: true, size: 1, mischief: true, stealIcons: true, outfit: 'hoodie', pos: null };
+  let paused = false;
+  const S = () => settings.size || 1;
+  const W = () => window.innerWidth;
+  const H = () => window.innerHeight;
+
+  const actors = {
+    boss: { key: 'boss', el: $('boss'), shadow: $('bossShadow'), bubble: $('bossBubble'), x: 0, y: 0, vy: 0, dir: 1,
+            held: false, falling: false, target: null, speed: 0, resolve: null, mode: null },
+    bot:  { key: 'bot', el: $('bot'), shadow: $('botShadow'), bubble: $('botBubble'), x: 0, y: 0, vy: 0, dir: 1,
+            held: false, falling: false, target: null, speed: 0, resolve: null, mode: null, hidden: false },
+  };
+  const boss = actors.boss, bot = actors.bot;
+  let placed = false;
+
+  function renderOutfit() {
+    const o = Outfits.OUTFITS.find(x => x.id === settings.outfit) || Outfits.OUTFITS[0];
+    $('bossArt').innerHTML = bossSVG(o);
+    $('bossBubble').style.color = o.top === '#111827' || o.top === '#0f172a' ? '#b91c1c' : o.dark;
+  }
+
+  function placeDefault() {
+    boss.x = W() - 330 * S(); bot.x = W() - 130 * S();
+  }
+  function applySettings(s) {
+    const prevOutfit = settings.outfit;
+    settings = { ...settings, ...s };
+    document.body.style.setProperty('--s', S());
+    if (!placed || s.resetPositions) {
+      if (settings.pos && settings.pos.boss != null && !s.resetPositions) {
+        boss.x = settings.pos.boss * W(); bot.x = settings.pos.bot * W();
+      } else placeDefault();
+      boss.x = clamp(boss.x, 50 * S(), W() - 50 * S()); bot.x = clamp(bot.x, 50 * S(), W() - 50 * S());
+      placed = true;
+    }
+    if (prevOutfit !== settings.outfit || !$('bossArt').innerHTML) renderOutfit();
+    if (typeof wake === 'function') wake();
+  }
+  applySettings({});
+  if (buddy) buddy.onSettings(s => applySettings(s));
+
+  function savePositions() {
+    if (buddy && !bot.hidden) buddy.positions({ boss: boss.x / W(), bot: bot.x / W() });
+  }
+  window.addEventListener('resize', () => {
+    boss.x = clamp(boss.x, 50 * S(), W() - 50 * S());
+    if (!bot.hidden) bot.x = clamp(bot.x, 50 * S(), W() - 50 * S());
+    wake();
+  });
+
+  // ---------------- temporary classes ----------------
+  const tempTimers = new Map();
+  function flash(actor, cls, ms) {
+    const el = actor.el, k = actor.key + cls;
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    clearTimeout(tempTimers.get(k));
+    tempTimers.set(k, setTimeout(() => el.classList.remove(cls), ms));
+  }
+  function setMode(actor, mode) {
+    ['walk', 'run', 'sneak'].forEach(c => actor.el.classList.toggle(c, c === mode));
+    actor.mode = mode;
+  }
+
+  // ---------------- bubbles ----------------
+  const bubbleTimers = {};
+  function say(actor, text, ms = 2000, big = false) {
+    const b = actor.bubble;
+    b.textContent = text; b.classList.toggle('big', big);
+    b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); wake(300);
+    clearTimeout(bubbleTimers[actor.key]);
+    bubbleTimers[actor.key] = setTimeout(() => b.classList.remove('show'), ms);
+  }
+  function hush(actor) { clearTimeout(bubbleTimers[actor.key]); actor.bubble.classList.remove('show'); }
+
+  // ---------------- movement ----------------
+  function moveTo(actor, x, speed, mode) {
+    return new Promise(res => {
+      if (actor.resolve) actor.resolve();
+      actor.target = x; actor.speed = speed * S(); actor.resolve = res;
+      setMode(actor, mode); wake();
+    });
+  }
+  function stop(actor) {
+    actor.target = null; setMode(actor, null);
+    if (actor.resolve) { const r = actor.resolve; actor.resolve = null; r(); }
+  }
+
+  // ---------------- sequences (can be cancelled by picking someone up) ----------------
+  let seqId = 0, busy = false, busyKind = null;
+  class Cancelled extends Error {}
+  function begin(kind) { seqId++; busy = true; busyKind = kind; return seqId; }
+  function guard(id) { if (id !== seqId) throw new Cancelled(); }
+  const sleep = (ms, id) => new Promise(r => setTimeout(r, ms)).then(() => guard(id));
+  async function go(actor, x, speed, mode, id) { await moveTo(actor, x, speed, mode); guard(id); setMode(actor, null); }
+  function cancelAll() {
+    seqId++; busy = false; busyKind = null;
+    stop(boss); stop(bot);
+    if (bot.hidden) { bot.hidden = false; bot.el.classList.remove('hidden'); bot.x = clamp(bot.x, 50 * S(), W() - 50 * S()); }
+    bot.el.classList.remove('nervous');
+  }
+  async function run(kind, fn) {
+    const id = begin(kind);
+    try { await fn(id); } catch (e) { if (!(e instanceof Cancelled)) console.error(e); }
+    finally { if (id === seqId) { busy = false; busyKind = null; setMode(boss, null); setMode(bot, null); } }
+    lastActivity = performance.now();
+  }
+
+  // ---------------- the whip ----------------
+  let tps = 12, lastRun = -1e9, lastActivity = performance.now();
+  const faceBot = () => { boss.dir = Math.sign(bot.x - boss.x) || 1; };
+
+  function handPoint() {           // where the boss's hand is with the arm swung forward
+    const s = S(), local = boss.dir > 0 ? 171 : 29;
+    return { x: boss.x - 100 * s + local * s, y: H() - 6 - boss.y - (310 - 196) * s };
+  }
+  function impactPoint(dir) {      // side of the bot's head facing the boss
+    const s = S(), local = dir > 0 ? 45 : 155;
+    return { x: bot.x - 100 * s + local * s, y: H() - 6 - bot.y - (310 - 125) * s };
+  }
+
+  async function strike(id, mega = false) {
+    faceBot();
+    const dir = boss.dir;
+    say(boss, mega ? pick(L.mega) : pick(L.boss), 2000, mega);
+    flash(boss, 'whip', 720); flash(boss, 'yell', 1200);
+    await sleep(370, id);
+    const h = handPoint(), p = impactPoint(dir);
+    const span = Math.abs(p.x - h.x);
+    const cy = Math.max(8, Math.min(h.y, p.y) - 0.35 * span - 20 * S());
+    $('whipPath').setAttribute('d', `M${h.x} ${h.y} Q${(h.x + p.x) / 2} ${cy} ${p.x} ${p.y}`);
+    $('whipPath').setAttribute('stroke-width', 4 * S());
+    $('impactPos').setAttribute('transform', `translate(${p.x} ${p.y}) scale(${S() * (mega ? 1.5 : 1)})`);
+    $('impactText').textContent = mega ? 'MEGA CRACK!' : 'CRACK!';
+    const fx = $('fx'); fx.classList.remove('strike'); void fx.getBoundingClientRect(); fx.classList.add('strike');
+    crackSound(mega);
+    flash(bot, 'hurt', 1900); flash(bot, 'shake', 460);
+    tps = Math.min(9999, Math.round(tps * (mega ? 1.8 : 1.25) + 5 + Math.random() * 15));
+    $('tps').textContent = tps + ' tok/s';
+    if (buddy) buddy.progress({ type: 'whip', mega });
+    await sleep(90, id);
+    say(bot, pick(L.bot), 1900);
+    if (stolen.length) returnIcons();
+    await sleep(450, id);
+  }
+
+  async function clap() {
+    lastActivity = performance.now();
+    if (boss.held || bot.held || paused) return;
+    if (busy && (busyKind === 'steal' || busyKind === 'wander')) cancelAll();
+    if (busy && busyKind !== 'strike') {
+      if (bot.hidden || busyKind === 'hide') say(boss, pick(L.whereBot), 1500);
+      return;
+    }
+    run('strike', async id => {
+      const s = S();
+      faceBot();
+      const dist = Math.abs(bot.x - boss.x) / s;
+      if (dist > 330) {
+        const r = Math.random();
+        if (r < 0.12) {                       // rare: whip stretches all the way
+          await strike(id, true);
+        } else if (r < 0.56) {                // boss walks over
+          busyKind = 'walk';
+          say(boss, pick(L.walkOver), 1800);
+          const t = clamp(bot.x - boss.dir * 200 * s, 50 * s, W() - 50 * s);
+          await go(boss, t, 190, 'walk', id);
+          await strike(id);
+        } else {                              // bot nervously comes over
+          busyKind = 'walk';
+          say(bot, pick(L.botComes), 2200);
+          bot.el.classList.add('nervous');
+          const t = clamp(boss.x + boss.dir * 200 * s, 50 * s, W() - 50 * s);
+          await go(bot, t, 110, 'walk', id);
+          bot.el.classList.remove('nervous');
+          await strike(id);
+        }
+        savePositions();
+      } else if (dist < 120) {                // too close: boss steps back first
+        busyKind = 'walk';
+        let t = bot.x - boss.dir * 200 * s;
+        if (t < 50 * s || t > W() - 50 * s) await go(bot, clamp(boss.x + boss.dir * 200 * s, 50 * s, W() - 50 * s), 160, 'walk', id);
+        else await go(boss, t, 160, 'walk', id);
+        await strike(id);
+        savePositions();
+      } else {
+        await strike(id);
+      }
+      // sometimes the bot makes a run for it
+      if (settings.mischief && performance.now() - lastRun > 25000 && Math.random() < 0.13) {
+        lastRun = performance.now();
+        busyKind = 'escape';
+        if (Math.random() < 0.5) await chase(id); else await hideAway(id);
+      }
+    });
+  }
+
+  // ----- runaway #1: boss chases the bot and brings it back -----
+  async function chase(id) {
+    const s = S(), homeBot = bot.x, homeBoss = boss.x;
+    await sleep(500, id);
+    let away = Math.sign(bot.x - boss.x) || 1;
+    let dest = clamp(bot.x + away * rand(320, 650) * s, 90 * s, W() - 90 * s);
+    if (Math.abs(dest - bot.x) < 180 * s) { away = -away; dest = clamp(bot.x + away * rand(420, 700) * s, 90 * s, W() - 90 * s); }
+    say(bot, pick(L.flee), 1600);
+    bot.el.classList.toggle('left', dest < bot.x);
+    const botRun = go(bot, dest, 330, 'run', id); botRun.catch(() => {});
+    await sleep(450, id);
+    say(boss, pick(L.chase), 1800);
+    boss.el.classList.toggle('left', dest < boss.x);
+    await go(boss, dest - Math.sign(dest - boss.x || 1) * 165 * s, 430, 'run', id);
+    await botRun;
+    faceBot();
+    say(boss, pick(L.caught), 1800);
+    flash(boss, 'yell', 900);
+    flash(bot, 'hurt', 1500);
+    await sleep(500, id);
+    say(bot, pick(L.caughtBot), 1600);
+    if (buddy) buddy.progress({ type: 'caught' });
+    await sleep(700, id);
+    bot.el.classList.add('nervous');
+    await Promise.all([go(bot, homeBot, 150, 'walk', id), go(boss, homeBoss, 150, 'walk', id)]);
+    bot.el.classList.remove('nervous');
+    faceBot();
+  }
+
+  // ----- runaway #2: bot runs off-screen, peeks back, sneaks home -----
+  async function hideAway(id) {
+    const s = S(), home = bot.x;
+    const edge = bot.x < W() / 2 ? -1 : 1;
+    await sleep(450, id);
+    say(bot, pick(L.hideFlee), 1500);
+    bot.el.classList.toggle('left', edge < 0);
+    await go(bot, edge < 0 ? -130 * s : W() + 130 * s, 380, 'run', id);
+    bot.hidden = true; bot.el.classList.add('hidden'); hush(bot);
+    await sleep(600, id);
+    say(boss, pick(L.huh), 2000);
+    flash(boss, 'look', 1700);
+    await sleep(rand(2600, 4800), id);
+    bot.el.classList.remove('hidden');
+    await go(bot, edge < 0 ? 22 * s : W() - 22 * s, 120, 'sneak', id);
+    bot.hidden = false;
+    say(bot, pick(L.peek), 1800);
+    flash(bot, 'look', 1700);
+    await sleep(1900, id);
+    await go(bot, home, 70, 'sneak', id);
+    say(bot, pick(L.sneakBack), 1800);
+  }
+
+  // ----- runaway #3: while idle the bot sometimes wanders off, or steals (a copy of) a desktop icon -----
+  setInterval(() => {
+    const now = performance.now();
+    if (paused || !settings.mischief || busy || boss.held || bot.held) return;
+    if (now - lastActivity < 25000 || now - lastRun < 30000 || Math.random() > 0.15) return;
+    lastRun = now;
+    if (settings.stealIcons !== false && stolen.filter(i => i.state !== 'returning').length < 3 && Math.random() < 0.6) run('steal', stealIcon);
+    else run('wander', wander);
+  }, 5000);
+
+  async function wander(id) {
+    const s = S();
+    let t = bot.x;
+    for (let i = 0; i < 10 && Math.abs(t - bot.x) < 250 * s; i++) t = rand(90 * s, W() - 90 * s);
+    say(bot, pick(L.wander), 2200);
+    await go(bot, t, 75, 'sneak', id);
+    flash(bot, 'look', 1700);
+    savePositions();
+  }
+
+  // ---------------- stolen desktop icons ----------------
+  // These are COPIES of the pictures of your desktop icons. Your real icons and files are never moved.
+  const stolen = [];   // { path, name, el, state: 'drop-in' | 'carried' | 'dropped' | 'returning', x, t0, from }
+  const iconH = () => 74 * S();
+  const carriedTop = () => H() - 6 - bot.y - 248 * S() - 44 * S();
+
+  function makeIcon(info) {
+    const el = document.createElement('div'); el.className = 'dicon carried';
+    const img = document.createElement('img'); img.src = info.icon; img.draggable = false;
+    const label = document.createElement('span'); label.textContent = info.name;
+    el.append(img, label);
+    el.title = info.name + ' (a copy the bot stole — double-click to open the real one)';
+    el.addEventListener('pointerenter', () => buddy && buddy.setIgnoreMouse(false));
+    el.addEventListener('pointerleave', () => { if (!drag && buddy) buddy.setIgnoreMouse(true); });
+    el.addEventListener('dblclick', () => { if (buddy) buddy.openPath(info.path); });
+    $('world').appendChild(el);
+    return el;
+  }
+  function demoIcon() {   // used only when testing in a plain browser
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const g = c.getContext('2d'); g.fillStyle = '#f6c344'; g.fillRect(4, 12, 40, 30); g.fillStyle = '#e0a82e'; g.fillRect(4, 8, 18, 8);
+    return { path: 'demo', name: pick(['Homework', 'Minecraft', 'Recycle Bin', 'Very Important Folder']), icon: c.toDataURL() };
+  }
+
+  async function stealIcon(id) {
+    const s = S();
+    const exclude = stolen.map(i => i.path);
+    const info = buddy ? await buddy.stealIcon(exclude) : demoIcon();
+    guard(id);
+    if (!info) { say(bot, 'Your desktop is so clean… nothing to steal!', 2400); return; }
+    say(bot, pick(L.stealLook), 1600);
+    flash(bot, 'look', 1700);
+    await sleep(1300, id);
+    const ic = { ...info, el: makeIcon(info), state: 'drop-in', t0: performance.now(), x: bot.x };
+    stolen.push(ic); wake();
+    await sleep(600, id);
+    say(bot, pick(L.yoink), 1400);
+    if (Math.random() < 0.6) setTimeout(() => { if (!boss.held) { say(boss, pick(L.bossNotice), 1800); flash(boss, 'yell', 900); } }, 700);
+    await sleep(500, id);
+    let t = bot.x;
+    for (let i = 0; i < 10 && (Math.abs(t - bot.x) < 220 * s || Math.abs(t - boss.x) < 160 * s); i++) t = rand(90 * s, W() - 90 * s);
+    bot.el.classList.toggle('left', t < bot.x);
+    await go(bot, t, 260, 'run', id);
+    ic.state = 'dropped'; ic.el.classList.remove('carried'); ic.el.classList.add('dropped');
+    ic.x = clamp(bot.x + (Math.random() < 0.5 ? -1 : 1) * 95 * s, 40 * s, W() - 40 * s);
+    flash(bot, 'wave', 1700);
+    say(bot, pick(L.placed), 2000);
+    wake(); savePositions();
+  }
+
+  function returnIcons() {
+    const list = stolen.filter(i => i.state !== 'returning');
+    if (!list.length) return;
+    setTimeout(() => say(bot, pick(L.giveBack), 2000), 1000);
+    list.forEach((ic, k) => setTimeout(() => {
+      if (ic.state === 'returning') return;
+      ic.from = ic.el.getBoundingClientRect().top;
+      if (ic.state !== 'dropped') ic.x = bot.x;
+      ic.state = 'returning'; ic.t0 = performance.now();
+      ic.el.classList.remove('dropped'); ic.el.classList.add('carried');
+      wake();
+    }, 1150 + k * 260));
+  }
+
+  // ----- idle fidgets for both -----
+  setInterval(() => {
+    if (paused || busy || boss.held || bot.held || Math.random() > 0.45) return;
+    const o = Outfits.OUTFITS.find(x => x.id === settings.outfit) || {};
+    if (Math.random() < 0.5) {
+      const opts = ['yawn', 'tap', 'look'];
+      if (o.item) opts.push('sip', 'sip');
+      const f = pick(opts);
+      flash(boss, f, 1700);
+      if (f === 'yawn' && Math.random() < 0.5) say(boss, '*yaaawn*', 1500);
+    } else {
+      const f = pick(['look', 'wave', 'antennaWiggle', 'type']);
+      flash(bot, f, 1700);
+      if (f === 'type' && Math.random() < 0.4) say(bot, '*typing furiously*', 1500);
+    }
+  }, 6500);
+
+  // cheap blinking: toggle a class for a moment every few seconds
+  setInterval(() => {
+    if (paused) return;
+    for (const a of [boss, bot]) if (Math.random() < 0.6) setTimeout(() => {
+      a.el.classList.add('blink'); setTimeout(() => a.el.classList.remove('blink'), 140);
+    }, rand(0, 1500));
+  }, 4000);
+
+  // ---------------- celebrations from the progression system ----------------
+  function confetti() {
+    const colors = ['#f43f5e', '#facc15', '#22d3ee', '#a855f7', '#4ade80', '#fb923c'];
+    const ox = boss.x, oy = H() - 6 - boss.y - 250 * S();
+    for (let i = 0; i < 40; i++) {
+      const d = document.createElement('div');
+      d.className = 'confetti';
+      const sz = rand(5, 10) * S();
+      Object.assign(d.style, { width: sz + 'px', height: sz * 0.6 + 'px', background: pick(colors), borderRadius: '2px' });
+      document.getElementById('world').appendChild(d);
+      const dx = rand(-160, 160) * S(), up = rand(80, 200) * S();
+      d.animate([
+        { transform: `translate(${ox}px, ${oy}px) rotate(0)`, opacity: 1 },
+        { transform: `translate(${ox + dx * 0.6}px, ${oy - up}px) rotate(${rand(180, 540)}deg)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${ox + dx}px, ${H() - 10}px) rotate(${rand(540, 900)}deg)`, opacity: 0 }
+      ], { duration: rand(1400, 2200), easing: 'ease-out' }).onfinish = () => d.remove();
+    }
+  }
+  async function celebrate(info) {
+    await new Promise(r => setTimeout(r, 900));
+    confetti(); flash(boss, 'cheer', 1700); flash(boss, 'yell', 1700);
+    if (info.level) say(boss, `LEVEL ${info.level}!`, 2500, true);
+    for (const name of info.unlocked || []) {
+      await new Promise(r => setTimeout(r, info.level ? 2600 : 0));
+      say(boss, `New outfit: ${name}!`, 3200, true);
+      say(bot, 'Check the Wardrobe in the tray!', 3200);
+      confetti();
+    }
+  }
+
+  // ---------------- pick up & drop ----------------
+  let drag = null;
+  const pointer = { x: 0, y: 0 };
+  for (const a of [boss, bot]) {
+    const hit = a.el.querySelector('.hit');
+    hit.addEventListener('pointerenter', () => buddy && buddy.setIgnoreMouse(false));
+    hit.addEventListener('pointerleave', () => { if (!drag && buddy) buddy.setIgnoreMouse(true); });
+    hit.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      hit.setPointerCapture(e.pointerId);
+      drag = { actor: a, hit, startX: e.clientX, startY: e.clientY, lifted: false };
+      pointer.x = e.clientX; pointer.y = e.clientY;
+    });
+  }
+  window.addEventListener('pointermove', e => {
+    pointer.x = e.clientX; pointer.y = e.clientY;
+    if (drag) wake();
+    if (drag && !drag.lifted && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 6) {
+      drag.lifted = true;
+      const a = drag.actor;
+      cancelAll();
+      a.held = true; a.falling = false; a.el.classList.add('held');
+      say(a, pick(a === boss ? L.pickBoss : L.pickBot), 1600);
+      if (a === bot && Math.random() < 0.5) setTimeout(() => say(boss, 'HEY! Bring that back!', 1500), 500);
+    }
+  });
+  window.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const a = drag.actor, wasLifted = drag.lifted;
+    try { drag.hit.releasePointerCapture(e.pointerId); } catch (_) {}
+    drag = null;
+    if (wasLifted) {
+      a.held = false; a.el.classList.remove('held');
+      a.falling = true; a.vy = 0; wake();
+    } else {
+      // a plain click: poke them (clicking the boss also makes him whip)
+      if (a === boss) { if (!busy) clap(); else say(boss, pick(L.pokeBoss), 1500); }
+      else { say(bot, pick(L.pokeBot), 1800); flash(bot, Math.random() < 0.5 ? 'wave' : 'antennaWiggle', 1700); }
+    }
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    if (buddy && !(over && over.classList && over.classList.contains('hit'))) buddy.setIgnoreMouse(true);
+    lastActivity = performance.now();
+  });
+
+  // ---------------- frame loop ----------------
+  // The loop runs only while something is moving, then goes to sleep (0% CPU when idle).
+  var last = performance.now(), puffT = 0, looping = false, aliveUntil = 0;   // var: used by wake() before this line runs
+  function wake(ms = 120) {
+    aliveUntil = Math.max(aliveUntil, performance.now() + ms);
+    if (!looping) { looping = true; last = performance.now(); requestAnimationFrame(frame); }
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const s = S();
+    let active = false;
+    for (const a of [boss, bot]) {
+      if (a.held) {
+        a.x = clamp(pointer.x, 30 * s, W() - 30 * s);
+        a.y = clamp((H() - 6) - (pointer.y + 270 * s), 0, H() - 6 - 310 * s);
+      } else if (a.falling) {
+        a.vy += 2600 * s * dt; a.y -= a.vy * dt;
+        if (a.y <= 0) { a.y = 0; a.falling = false; flash(a, 'land', 460); savePositions(); }
+        active = true;
+      } else if (a.target != null) {
+        const d = a.target - a.x, step = a.speed * dt;
+        if (Math.abs(d) <= step) { a.x = a.target; const r = a.resolve; a.target = null; a.resolve = null; if (r) r(); }
+        else { a.x += Math.sign(d) * step; if (a === boss) a.dir = Math.sign(d); }
+        if (a.mode === 'run' && now - puffT > 110) { puffT = now; puff(a); }
+        active = true;
+      }
+      if (a.held) active = true;
+      if (a === boss && !a.target && !a.held && !busy) a.dir = Math.sign(bot.x - boss.x) || a.dir;
+      a.el.style.transform = `translate(${a.x - 100 * s}px, ${-a.y}px)`;
+      a.el.querySelector('.flip').style.transform = a === boss ? `scaleX(${a.dir})` : '';
+      const lift = Math.min(1, a.y / (200 * s));
+      a.shadow.style.transform = `translate(${a.x - 50 * s}px, 0) scale(${1 - lift * 0.5})`;
+      a.shadow.style.opacity = (bot.hidden && a === bot) ? 0 : 1 - lift * 0.6;
+      // keep the speech bubble over the head and on screen
+      const b = a.bubble, bw = b.offsetWidth, bh = b.offsetHeight;
+      const left = clamp(a.x - bw / 2, 4, W() - bw - 4);
+      const carrying = a === bot && stolen.some(i => i.state === 'carried' || i.state === 'drop-in');
+      const top = Math.max(2, H() - 6 - a.y - (carrying ? 312 : 262) * s - bh);
+      b.style.transform = '';
+      b.style.bottom = 'auto';
+      let finalTop = top;
+      if (a === bot && boss.bubble.classList.contains('show') && b.classList.contains('show')) {
+        const bb = boss.bubble, bl = parseFloat(bb.style.left), bt = parseFloat(bb.style.top);
+        if (left < bl + bb.offsetWidth + 6 && left + bw + 6 > bl && Math.abs(top - bt) < bh + 6) finalTop = Math.max(2, bt - bh - 8);
+      }
+      b.style.left = left + 'px'; b.style.top = finalTop + 'px';
+      b.style.setProperty('--tail', clamp(a.x - left, 18, bw - 18) + 'px');
+    }
+    // stolen icons
+    for (const ic of stolen) {
+      let x, top, op = 1;
+      if (ic.state === 'carried') { x = bot.x; top = carriedTop(); }
+      else if (ic.state === 'drop-in') {
+        const t = Math.min(1, (now - ic.t0) / 550), target = carriedTop();
+        x = bot.x; top = -90 * s + (target + 90 * s) * t * t; active = true;
+        if (t >= 1) ic.state = 'carried';
+      } else if (ic.state === 'dropped') { x = ic.x; top = H() - 6 - iconH(); }
+      else {   // returning: flies back up to the desktop
+        const t = Math.min(1, (now - ic.t0) / 750);
+        x = ic.x; top = ic.from - (ic.from + 120 * s) * t * t; op = 1 - t * t; active = true;
+        if (t >= 1) { ic.el.remove(); ic.gone = true; }
+      }
+      ic.el.style.transform = `translate(${x - 38 * s}px, ${top}px)`;
+      ic.el.style.opacity = op;
+    }
+    for (let i = stolen.length - 1; i >= 0; i--) if (stolen[i].gone) stolen.splice(i, 1);
+
+    if (active || now < aliveUntil) requestAnimationFrame(frame);
+    else looping = false;
+  }
+  wake(500);
+
+  function puff(a) {
+    const d = document.createElement('div'); d.className = 'puff';
+    document.getElementById('world').appendChild(d);
+    const x = a.x - (a.target > a.x ? 30 : -30) * S(), y = H() - 6 - 14 * S();
+    d.animate([{ transform: `translate(${x}px, ${y}px) scale(.6)`, opacity: .9 },
+               { transform: `translate(${x + rand(-10, 10)}px, ${y - 14 * S()}px) scale(1.6)`, opacity: 0 }],
+              { duration: 500, easing: 'ease-out' }).onfinish = () => d.remove();
+  }
+
+  // ---------------- sound ----------------
+  let audioCtx = null, ignoreUntil = 0;
+  const getCtx = () => audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+  function crackSound(mega) {
+    if (!settings.sound) return;
+    const ctx = getCtx();
+    const len = Math.floor(ctx.sampleRate * (mega ? 0.3 : 0.15));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.07));
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = mega ? 900 : 1800;
+    const g = ctx.createGain(); g.gain.value = 0.7;
+    src.connect(hp); hp.connect(g); g.connect(ctx.destination);
+    src.start();
+    ignoreUntil = performance.now() + (mega ? 450 : 300);   // our own crack shouldn't count as a clap
+  }
+
+  // ---------------- clap detection ----------------
+  let analyser = null, data = null, noise = 0.01, lastClap = 0, listening = false;
+  const threshold = () => 0.02 + (1 - settings.sensitivity / 100) * 0.5;
+  async function startMic() {
+    if (listening) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const ctx = getCtx(); await ctx.resume();
+      const src = ctx.createMediaStreamSource(stream);
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+      analyser = ctx.createAnalyser(); analyser.fftSize = 2048;   // ~43 ms of audio per check
+      src.connect(hp); hp.connect(analyser);
+      data = new Float32Array(analyser.fftSize);
+      listening = true; document.body.classList.remove('nomic');
+      setInterval(detect, 40);           // 25 checks a second is plenty to catch a clap
+    } catch (err) {
+      document.body.classList.add('nomic');
+      say(bot, 'I can\'t hear you — mic blocked', 6000);
+      setTimeout(startMic, 15000);
+    }
+  }
+  function detect() {
+    if (paused) return;
+    analyser.getFloatTimeDomainData(data);
+    let peak = 0, sum = 0;
+    for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i]); if (v > peak) peak = v; sum += v * v; }
+    const rms = Math.sqrt(sum / data.length);
+    const now = performance.now();
+    if (peak > threshold() && rms > noise * 3 && now - lastClap > 350 && now > ignoreUntil) {
+      lastClap = now; clap();
+    } else {
+      noise = noise * 0.97 + rms * 0.03;
+    }
+  }
+
+  // tokens/sec cools down when you stop clapping
+  setInterval(() => { if (tps > 12) { tps = Math.max(12, Math.round(tps * 0.93)); $('tps').textContent = tps + ' tok/s'; } }, 1000);
+
+  if (buddy) {
+    buddy.onTestWhip(clap);
+    buddy.onCelebrate(celebrate);
+    buddy.onResetPositions(() => { cancelAll(); placeDefault(); savePositions(); wake(); });
+    buddy.onReturnIcons(() => returnIcons());
+    buddy.onPause(p => { paused = p; if (!p) wake(); });
+    startMic();
+  }
+  // handles for testing in a plain browser
+  window.__dbg = { clap, actors, applySettings, celebrate, chase: () => run('escape', chase), hide: () => run('escape', hideAway),
+                   steal: () => run('steal', stealIcon), stolen, returnIcons, flash, say, wake };
+})();
+</script>
+</body>
+</html>
