@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" width="900" height="380">
+<style>.mouth-open,.mouth-o,.mouth-yawn,.eyesClosed,.face-hurt,.face-shock,.sweat{display:none}
+  .b .mouth-closed{display:none} .b .mouth-open{display:inline}
+  .b .armFront{transform:rotate(-63deg);transform-origin:126px 196px} .b .restWhip{display:none}
+  .r .face-normal{display:none} .r .face-hurt,.r .sweat{display:inline}
+</style>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>
+<rect width="900" height="380" rx="24" fill="url(#g)"/>
+<text x="40" y="70" font-family="Segoe UI, system-ui, sans-serif" font-weight="900" font-size="44" fill="#fff">Clap Whip Buddy</text>
+<text font-family="Segoe UI, system-ui, sans-serif" font-size="20" fill="#e0e7ff"><tspan x="42" y="112">Clap 👏 and the boss whips his</tspan><tspan x="42" y="140">LLM bot into generating faster.</tspan></text>
+<text font-family="Segoe UI, system-ui, sans-serif" font-size="15" fill="#c7d2fe"><tspan x="42" y="200">• A tiny desktop buddy for Windows</tspan><tspan x="42" y="226">• Pick them up, drop them anywhere</tspan><tspan x="42" y="252">• Level up and unlock outfits</tspan><tspan x="42" y="278">• Seasonal skins all year round</tspan><tspan x="42" y="304">• A bot that steals your desktop icons</tspan></text>
+<ellipse cx="510" cy="362" rx="46" ry="6" fill="rgba(0,0,0,.28)"/><ellipse cx="740" cy="362" rx="52" ry="6" fill="rgba(0,0,0,.28)"/>
+<g class="b" transform="translate(410 62)"><svg viewBox="0 0 200 310" width="200" height="310" overflow="visible"><ellipse cx="100" cy="186" rx="44" ry="16" fill="#5b21b6"/><g class="legL" style="transform-origin:91px 246px">
+        <rect x="84" y="240" width="14" height="50" rx="6" fill="#1f2937"/>
+        <ellipse cx="90" cy="292" rx="12" ry="6.5" fill="#f8fafc" stroke="#0003" stroke-width="1"/>
+        <path d="M82 290 h14" stroke="#22d3ee" stroke-width="2"/></g><g class="legR" style="transform-origin:109px 246px">
+        <rect x="102" y="240" width="14" height="50" rx="6" fill="#1f2937"/>
+        <ellipse cx="108" cy="292" rx="12" ry="6.5" fill="#f8fafc" stroke="#0003" stroke-width="1"/>
+        <path d="M100 290 h14" stroke="#22d3ee" stroke-width="2"/></g><g class="armBack">
+        <path d="M76 198 L66 234" stroke="#7c3aed" stroke-width="13" stroke-linecap="round"/>
+        <rect x="58" y="220" width="15" height="24" rx="3" fill="#22c55e"/><rect x="58" y="220" width="15" height="5" rx="2" fill="#d1d5db"/><path d="M62 232 l4 -4 0 6 4 -4" stroke="#111" stroke-width="1.5" fill="none"/>
+        <circle cx="66" cy="237" r="7.5" fill="#f6c9a0"/></g><g class="torso"><rect x="72" y="182" width="56" height="70" rx="20" fill="#7c3aed"/>
+               <rect x="72" y="242" width="56" height="10" rx="5" fill="#5b21b6"/><rect x="84" y="222" width="32" height="15" rx="6" fill="#5b21b6"/>
+                      <path d="M94 186 L92 208 M106 186 L108 208" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle cx="92" cy="209" r="2.5" fill="#f8fafc"/><circle cx="108" cy="209" r="2.5" fill="#f8fafc"/></g><path d="M74 184 Q100 206 126 184" stroke="#1f2937" stroke-width="6" fill="none"/>
+        <circle cx="74" cy="186" r="9" fill="#22d3ee" stroke="#1f2937" stroke-width="3"/><circle cx="126" cy="186" r="9" fill="#22d3ee" stroke="#1f2937" stroke-width="3"/><g class="head">
+      <circle cx="45" cy="130" r="10" fill="#efbb90"/><circle cx="155" cy="130" r="10" fill="#efbb90"/>
+      <circle cx="100" cy="124" r="58" fill="#f6c9a0"/>
+      <path d="M40 122 Q36 62 100 56 Q164 62 160 122 Q154 96 142 100 Q134 80 116 92 Q104 74 90 92 Q74 78 64 100 Q50 94 40 122Z" fill="#3b2416"/>
+            <path d="M92 58 Q100 40 112 50 Q104 50 100 60Z" fill="#3b2416"/>
+      <g class="brows"><path d="M68 112 L92 119" stroke="#2b1a12" stroke-width="5" stroke-linecap="round"/>
+        <path d="M132 112 L108 119" stroke="#2b1a12" stroke-width="5" stroke-linecap="round"/></g>
+      <g class="eyesOpen"><g class="pupils">
+        <g class="blinkEye"><ellipse cx="80" cy="136" rx="10.5" ry="13.5" fill="#2b1a12"/><circle cx="83.5" cy="130" r="4.2" fill="#fff"/><circle cx="77" cy="141" r="2" fill="#fff"/></g>
+        <g class="blinkEye"><ellipse cx="120" cy="136" rx="10.5" ry="13.5" fill="#2b1a12"/><circle cx="123.5" cy="130" r="4.2" fill="#fff"/><circle cx="117" cy="141" r="2" fill="#fff"/></g>
+      </g></g>
+      <g class="eyesClosed"><path d="M70 138 Q80 144 90 138 M110 138 Q120 144 130 138" stroke="#2b1a12" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+      <ellipse cx="64" cy="156" rx="9" ry="5" fill="#ff7b7b" opacity=".45"/><ellipse cx="136" cy="156" rx="9" ry="5" fill="#ff7b7b" opacity=".45"/>
+      <path class="mouth-closed" d="M93 162 Q101 168 108 160" stroke="#6b2a1a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="mouth-open" d="M90 160 Q100 158 110 160 Q108 176 100 176 Q92 176 90 160Z" fill="#5a1a12"/>
+      <ellipse class="mouth-o" cx="100" cy="166" rx="5" ry="6" fill="#5a1a12"/>
+      <ellipse class="mouth-yawn" cx="100" cy="166" rx="9" ry="11" fill="#5a1a12"/>
+    </g><g class="armFront">
+        <path class="restWhip" d="M150 246 Q174 268 162 286 Q156 300 190 300" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M126 196 L146 236" stroke="#7c3aed" stroke-width="13" stroke-linecap="round"/>
+        <path d="M142 230 L153 250" stroke="#3b2412" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="146" cy="238" r="8" fill="#f6c9a0"/></g></svg></g>
+<g class="r" transform="translate(640 62)"><svg viewBox="0 0 200 310" width="200" height="310" overflow="visible"><g class="botIdle">
+        <g class="bLegL"><rect x="83" y="246" width="14" height="40" rx="5" fill="#8a96ad"/><rect x="76" y="284" width="25" height="10" rx="5" fill="#5d6780"/></g>
+        <g class="bLegR"><rect x="103" y="246" width="14" height="40" rx="5" fill="#8a96ad"/><rect x="99" y="284" width="25" height="10" rx="5" fill="#5d6780"/></g>
+        <g class="bArmL"><line x1="66" y1="198" x2="50" y2="232" stroke="#8a96ad" stroke-width="11" stroke-linecap="round"/><circle cx="49" cy="235" r="7" fill="#b8c4d6"/></g>
+        <g class="bArmR"><line x1="134" y1="198" x2="150" y2="232" stroke="#8a96ad" stroke-width="11" stroke-linecap="round"/><circle cx="151" cy="235" r="7" fill="#b8c4d6"/></g>
+        <rect x="64" y="178" width="72" height="72" rx="18" fill="#b8c4d6" stroke="#7d8aa0" stroke-width="3"/>
+        <rect x="76" y="190" width="48" height="31" rx="5" fill="#12202f"/>
+        <text x="100" y="204" text-anchor="middle" font-size="11" font-weight="800" fill="#5ef1ff" font-family="ui-monospace, Menlo, Consolas, monospace">LLM</text>
+        <text x="100" y="216" text-anchor="middle" font-size="8" fill="#5ef1ff" font-family="ui-monospace, Menlo, Consolas, monospace">12 tok/s</text>
+        <circle cx="89" cy="234" r="4" fill="#ff5c5c"/><circle cx="100" cy="234" r="4" fill="#facc15"/><circle cx="111" cy="234" r="4" fill="#4ade80"/>
+        <g class="antenna"><line x1="100" y1="64" x2="100" y2="40" stroke="#8a96ad" stroke-width="4"/><circle cx="100" cy="35" r="8" fill="#ff5c5c"/></g>
+        <circle cx="36" cy="118" r="9" fill="#8a96ad"/><circle cx="164" cy="118" r="9" fill="#8a96ad"/>
+        <rect x="36" y="62" width="128" height="112" rx="36" fill="#c9d4e4" stroke="#7d8aa0" stroke-width="3"/>
+        <rect x="50" y="78" width="100" height="80" rx="24" fill="#12202f"/>
+        <g class="face-normal">
+          <ellipse cx="80" cy="112" rx="10" ry="13" fill="#5ef1ff"/><ellipse cx="120" cy="112" rx="10" ry="13" fill="#5ef1ff"/>
+        </g>
+        <g class="face-hurt" fill="none" stroke="#ff8a8a" stroke-width="4" stroke-linecap="round">
+          <path d="M70 104 L86 113 L70 122"/><path d="M130 104 L114 113 L130 122"/>
+          <path d="M86 140 Q90 134 94 140 Q98 146 102 140 Q106 134 110 140 Q114 146 116 140"/>
+        </g>
+        <g class="sweat" fill="#7cc7ff">
+          <path d="M172 74 q6 9 0 14 q-6 -5 0 -14z"/><path d="M26 82 q6 9 0 14 q-6 -5 0 -14z"/>
+        </g>
+      </g></svg></g>
+<path d="M581 258 Q620 150 685 187" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round"/>
+<g transform="translate(685 187)"><polygon points="0,-28 7,-9 26,-13 12,2 24,18 6,11 0,30 -7,11 -24,18 -12,2 -26,-13 -7,-9" fill="#ffcc4d" stroke="#fff" stroke-width="3"/>
+<text x="0" y="-34" text-anchor="middle" font-size="17" font-weight="900" fill="#ffcc4d" stroke="#1d1f2b" stroke-width="1" font-family="Segoe UI, system-ui, sans-serif">CRACK!</text></g>
+<g><rect x="462.4" y="70" width="95.2" height="34" rx="14" fill="#fff" stroke="#1d1f2b" stroke-width="2.5"/>
+    <path d="M501 103 L510 116 L519 103Z" fill="#1d1f2b"/>
+    <text x="510" y="93" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-weight="900" font-size="16" fill="#7c3aed">FASTER!</text></g>
+<g><rect x="698" y="40" width="124" height="34" rx="14" fill="#fff" stroke="#1d1f2b" stroke-width="2.5"/>
+    <path d="M751 73 L760 86 L769 73Z" fill="#1d1f2b"/>
+    <text x="760" y="63" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-weight="900" font-size="16" fill="#0e7490">Okay okay!</text></g>
+</svg>
