@@ -51,7 +51,8 @@
     },
     "nsis": {
       "oneClick": true,
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "artifactName": "ClapWhipBuddy-Setup-${version}.${ext}"
     },
     "linux": {
       "target": "AppImage"

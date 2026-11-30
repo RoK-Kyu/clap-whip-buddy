@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wardrobe & Level</title>
+<script src="outfits.js"></script>
+<script src="boss.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1d1f2b; color: #f2f2f7; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 22px 28px 18px; background: linear-gradient(135deg, #2e3250, #241f3d); display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .badge { width: 74px; height: 74px; border-radius: 50%; background: #facc15; color: #1d1f2b; display: grid; place-items: center;
+           font-weight: 900; font-size: 30px; box-shadow: 0 0 0 5px #facc1544; flex: none; }
+  .badge small { display: block; font-size: 10px; letter-spacing: 1px; margin-bottom: -10px; }
+  .lvl { flex: 1; min-width: 240px; }
+  .lvl h1 { margin: 0 0 8px; font-size: 22px; }
+  .bar { height: 14px; background: #11121a; border-radius: 7px; overflow: hidden; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, #a855f7, #22d3ee); border-radius: 7px; transition: width .4s; }
+  .sub { font-size: 13px; opacity: .75; margin-top: 6px; }
+  .stats { display: flex; gap: 18px; }
+  .stat { text-align: center; } .stat b { display: block; font-size: 22px; color: #facc15; } .stat span { font-size: 12px; opacity: .7; }
+  main { padding: 18px 28px 30px; }
+  .season { background: #3b1d1d; border: 1px solid #dc262666; border-radius: 12px; padding: 12px 16px; margin-bottom: 10px; display: flex; gap: 14px; align-items: center; }
+  .season .mini { flex: 1; } .season .bar { height: 10px; margin-top: 6px; }
+  .season .bar > div { background: linear-gradient(90deg, #dc2626, #facc15); }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.5px; opacity: .7; margin: 22px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .card { background: #272a3a; border-radius: 14px; padding: 10px 10px 12px; text-align: center; border: 2px solid transparent; position: relative; }
+  .card.equipped { border-color: #facc15; }
+  .card svg { width: 100%; height: 170px; display: block; }
+  .card.locked svg { filter: brightness(0) opacity(.35); }
+  .card .name { font-weight: 800; margin: 4px 0 2px; }
+  .card .req { font-size: 12px; opacity: .7; min-height: 30px; }
+  .card .tag { position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 8px; background: #dc2626; }
+  .card .tag.now { background: #16a34a; }
+  button { margin-top: 6px; width: 100%; border: 0; border-radius: 8px; padding: 7px; font-weight: 800; cursor: pointer; background: #facc15; color: #1d1f2b; }
+  button:disabled { background: #3a3d55; color: #9ca3af; cursor: default; }
+  .mouth-open, .mouth-o, .mouth-yawn, .eyesClosed { display: none; }
+  .how { font-size: 13px; opacity: .7; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="badge"><div><small>LEVEL</small><span id="level">1</span></div></div>
+  <div class="lvl">
+    <h1 id="title">Gamer in training</h1>
+    <div class="bar"><div id="xpbar" style="width:0"></div></div>
+    <div class="sub" id="xptext">0 / 10 XP to next level</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="whips">0</b><span>whips</span></div>
+    <div class="stat"><b id="caught">0</b><span>runaways caught</span></div>
+    <div class="stat"><b id="megas">0</b><span>mega whips</span></div>
+  </div>
+</header>
+<main>
+  <div id="seasons"></div>
+  <h2>Level outfits</h2>
+  <div class="grid" id="levelGrid"></div>
+  <h2>Seasonal outfits</h2>
+  <div class="grid" id="seasonGrid"></div>
+  <h2>How to earn XP</h2>
+  <div class="how">
+    Each whip = 1 XP · MEGA whip = 4 XP · catching a runaway bot = 5 XP.<br>
+    Seasonal outfits can only be earned during their season: get 10 whips while it's on and the outfit is yours forever.
+  </div>
+</main>
+<script>
+(async () => {
+  const api = window.buddy;
+  const TITLES = ['Gamer in training', 'Button Masher', 'Combo Starter', 'Speedrunner', 'Pro Player', 'Raid Leader', 'Esports Legend', 'Final Boss'];
+
+  function render(st) {
+    const { level, progress, settings, outfits } = st;
+    document.getElementById('level').textContent = level.level;
+    document.getElementById('title').textContent = TITLES[Math.min(TITLES.length - 1, Math.floor((level.level - 1) / 3))];
+    document.getElementById('xpbar').style.width = (level.into / level.need * 100) + '%';
+    document.getElementById('xptext').textContent = `${level.into} / ${level.need} XP to level ${level.level + 1}`;
+    document.getElementById('whips').textContent = progress.whips;
+    document.getElementById('caught').textContent = progress.caught;
+    document.getElementById('megas').textContent = progress.megas;
+
+    const seasons = outfits.filter(o => o.kind === 'season' && o.inSeason && !o.unlocked);
+    document.getElementById('seasons').innerHTML = seasons.map(o => `
+      <div class="season"><svg viewBox="0 0 200 310" width="44" height="68">${bossSVG(o)}</svg>
+        <div class="mini"><b>Limited time: ${o.name}</b> — ${o.season.label}<br>
+          <span style="font-size:13px;opacity:.8">${o.count} / ${o.need} whips this season</span>
+          <div class="bar"><div style="width:${o.count / o.need * 100}%"></div></div></div></div>`).join('');
+
+    const card = o => {
+      const eq = settings.outfit === o.id;
+      let req = '', tag = '';
+      if (o.kind === 'level') req = o.unlocked ? `Unlocked at level ${o.level}` : `Reach level ${o.level}`;
+      else {
+        tag = o.inSeason ? '<span class="tag now">IN SEASON</span>' : '<span class="tag">SEASONAL</span>';
+        req = o.unlocked ? `Earned · ${o.season.label}` : (o.inSeason ? `${o.count}/${o.need} whips · ends ${o.season.label.split('–')[1].trim()}` : `Available ${o.season.label}`);
+      }
+      return `<div class="card ${o.unlocked ? '' : 'locked'} ${eq ? 'equipped' : ''}">${tag}
+        <svg viewBox="0 0 200 310">${bossSVG(o)}</svg>
+        <div class="name">${o.unlocked ? o.name : (o.kind === 'season' ? o.name : '???')}</div>
+        <div class="req">${req}</div>
+        <button data-id="${o.id}" ${!o.unlocked || eq ? 'disabled' : ''}>${eq ? 'Wearing' : o.unlocked ? 'Wear' : '🔒 Locked'}</button></div>`;
+    };
+    document.getElementById('levelGrid').innerHTML = outfits.filter(o => o.kind === 'level').map(card).join('');
+    document.getElementById('seasonGrid').innerHTML = outfits.filter(o => o.kind === 'season').map(card).join('');
+  }
+
+  document.addEventListener('click', e => {
+    const id = e.target.dataset && e.target.dataset.id;
+    if (id && api) api.equip(id);
+  });
+
+  if (api) {
+    api.onState(render);
+    render(await api.getState());
+  } else {
+    // preview data when opened in a plain browser
+    const xp = 52, unlocked = ['hoodie', 'streamer', 'ninja', 'halloween'];
+    render({
+      level: Outfits.levelInfo(xp), settings: { outfit: 'streamer' },
+      progress: { whips: 47, caught: 1, megas: 1 },
+      outfits: Outfits.OUTFITS.map(o => ({ ...o, unlocked: unlocked.includes(o.id), inSeason: Outfits.inSeason(o), count: o.id === 'sweater' ? 6 : o.id === 'santa' ? 0 : 0 }))
+    });
+  }
+})();
+</script>
+</body>
+</html>
