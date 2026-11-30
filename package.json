@@ -1,0 +1,60 @@
+{
+  "name": "clap-whip-buddy",
+  "version": "3.1.0",
+  "description": "Clap and a chibi gamer whips his LLM bot into generating faster. A tiny transparent desktop buddy for Windows.",
+  "main": "main.js",
+  "author": "RoK-Kyu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RoK-Kyu/clap-whip-buddy.git"
+  },
+  "keywords": [
+    "electron",
+    "desktop-pet",
+    "desktop-buddy",
+    "windows",
+    "llm",
+    "chibi",
+    "clap-detection"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/make-icons.js",
+    "start": "electron .",
+    "build": "node scripts/make-icons.js && electron-builder"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "latest"
+  },
+  "build": {
+    "appId": "com.clapwhip.buddy",
+    "productName": "Clap Whip Buddy",
+    "files": [
+      "index.html",
+      "wardrobe.html",
+      "main.js",
+      "preload.js",
+      "outfits.js",
+      "boss.js",
+      "icons/*.png"
+    ],
+    "icon": "icons/icon.png",
+    "mac": {
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Clap Whip Buddy listens for claps.",
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "runAfterFinish": true
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}
