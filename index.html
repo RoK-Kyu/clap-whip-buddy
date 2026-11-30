@@ -7,7 +7,7 @@
 <script src="boss.js"></script>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
-  body { --s: 1; user-select: none; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { --s: 1; --u: 1; user-select: none; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .actor { position: absolute; left: 0; bottom: 6px; width: calc(200px * var(--s)); height: calc(310px * var(--s)); will-change: transform; }
   .flip, .anim, .shk { width: 100%; height: 100%; }
   .actor svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -17,9 +17,9 @@
             border-radius: 50%; background: rgba(0,0,0,.28); will-change: transform; }
 
   .bubble {
-    position: absolute; left: 0; bottom: 0; max-width: calc(260px * var(--s)); box-sizing: border-box;
-    background: #fff; color: #111; font-weight: 900; font-size: calc(14px * var(--s)); line-height: 1.2;
-    padding: calc(6px * var(--s)) calc(11px * var(--s)); border-radius: calc(14px * var(--s)); border: 2px solid #1d1f2b;
+    position: absolute; left: 0; bottom: 0; max-width: calc(260px * var(--u)); box-sizing: border-box;
+    background: #fff; color: #111; font-weight: 900; font-size: calc(14px * var(--u)); line-height: 1.2;
+    padding: calc(6px * var(--u)) calc(11px * var(--u)); border-radius: calc(14px * var(--u)); border: 2px solid #1d1f2b;
     opacity: 0; transform: scale(.4); transform-origin: var(--tail, 50%) 100%;
     transition: transform .14s ease-out, opacity .14s ease-out; white-space: normal; width: max-content;
   }
@@ -28,7 +28,7 @@
   .bubble.show { opacity: 1; transform: scale(1); }
   #bossBubble { color: #7c3aed; }
   #botBubble { color: #0e7490; }
-  .bubble.big { font-size: calc(18px * var(--s)); color: #b45309 !important; background: #fff7d6; }
+  .bubble.big { font-size: calc(18px * var(--u)); color: #b45309 !important; background: #fff7d6; }
 
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   #whipPath { opacity: 0; }
@@ -48,16 +48,16 @@
     100% { opacity: 0; transform: scale(1); }
   }
   .puff, .confetti { position: absolute; left: 0; top: 0; border-radius: 50%; }
-  .dicon { position: absolute; left: 0; top: 0; width: calc(76px * var(--s)); text-align: center; will-change: transform;
-           padding: calc(2px * var(--s)) 0; border-radius: 3px; font-family: "Segoe UI", system-ui, sans-serif; }
-  .dicon img { width: calc(40px * var(--s)); height: calc(40px * var(--s)); display: block; margin: 0 auto;
+  .dicon { position: absolute; left: 0; top: 0; width: calc(76px * var(--u)); text-align: center; will-change: transform;
+           padding: calc(2px * var(--u)) 0; border-radius: 3px; font-family: "Segoe UI", system-ui, sans-serif; }
+  .dicon img { width: calc(40px * var(--u)); height: calc(40px * var(--u)); display: block; margin: 0 auto;
                filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); pointer-events: none; }
-  .dicon span { display: block; color: #fff; font-size: calc(11px * var(--s)); line-height: 1.15; margin-top: 2px;
+  .dicon span { display: block; color: #fff; font-size: calc(11px * var(--u)); line-height: 1.15; margin-top: 2px;
                 text-shadow: 0 1px 2px #000, 0 0 2px #000; overflow: hidden; max-height: 2.4em; word-break: break-word; }
   .dicon.carried span { display: none; }
   .dicon.dropped { pointer-events: all; }
   .dicon.dropped:hover { background: rgba(255,255,255,.18); outline: 1px solid rgba(255,255,255,.35); }
-  .puff { width: calc(16px * var(--s)); height: calc(16px * var(--s)); background: rgba(220,220,230,.75); }
+  .puff { width: calc(16px * max(var(--s), .5)); height: calc(16px * max(var(--s), .5)); background: rgba(220,220,230,.75); }
 
   /* ======= shared idle life ======= */
   /* No endless animations: when nothing is happening nothing is redrawn (keeps CPU near zero).
@@ -287,9 +287,11 @@
   };
 
   // ---------------- settings / state ----------------
-  let settings = { sensitivity: 65, sound: true, size: 1, mischief: true, stealIcons: true, outfit: 'hoodie', pos: null };
+  let settings = { sensitivity: 65, sound: true, size: 0.26, mischief: true, stealIcons: true, outfit: 'hoodie', pos: null };
   let paused = false;
-  const S = () => settings.size || 1;
+  const S = () => settings.size || 0.26;               // character size (0.26 ≈ a desktop icon)
+  const U = () => Math.max(S(), 0.85);                 // text, bubbles and stolen icons stay readable
+  const D = () => Math.max(S(), 0.55);                 // walking speed and how far they run
   const W = () => window.innerWidth;
   const H = () => window.innerHeight;
 
@@ -315,6 +317,7 @@
     const prevOutfit = settings.outfit;
     settings = { ...settings, ...s };
     document.body.style.setProperty('--s', S());
+    document.body.style.setProperty('--u', U());
     if (!placed || s.resetPositions) {
       if (settings.pos && settings.pos.boss != null && !s.resetPositions) {
         boss.x = settings.pos.boss * W(); bot.x = settings.pos.bot * W();
@@ -365,7 +368,7 @@
   function moveTo(actor, x, speed, mode) {
     return new Promise(res => {
       if (actor.resolve) actor.resolve();
-      actor.target = x; actor.speed = speed * S(); actor.resolve = res;
+      actor.target = x; actor.speed = speed * D(); actor.resolve = res;
       setMode(actor, mode); wake();
     });
   }
@@ -415,10 +418,10 @@
     await sleep(370, id);
     const h = handPoint(), p = impactPoint(dir);
     const span = Math.abs(p.x - h.x);
-    const cy = Math.max(8, Math.min(h.y, p.y) - 0.35 * span - 20 * S());
+    const cy = Math.max(8, Math.min(h.y, p.y) - 0.35 * span - 20 * D());
     $('whipPath').setAttribute('d', `M${h.x} ${h.y} Q${(h.x + p.x) / 2} ${cy} ${p.x} ${p.y}`);
-    $('whipPath').setAttribute('stroke-width', 4 * S());
-    $('impactPos').setAttribute('transform', `translate(${p.x} ${p.y}) scale(${S() * (mega ? 1.5 : 1)})`);
+    $('whipPath').setAttribute('stroke-width', Math.max(2.5, 4 * S()));
+    $('impactPos').setAttribute('transform', `translate(${p.x} ${p.y}) scale(${Math.max(S(), 0.5) * (mega ? 1.5 : 1)})`);
     $('impactText').textContent = mega ? 'MEGA CRACK!' : 'CRACK!';
     const fx = $('fx'); fx.classList.remove('strike'); void fx.getBoundingClientRect(); fx.classList.add('strike');
     crackSound(mega);
@@ -488,8 +491,8 @@
     const s = S(), homeBot = bot.x, homeBoss = boss.x;
     await sleep(500, id);
     let away = Math.sign(bot.x - boss.x) || 1;
-    let dest = clamp(bot.x + away * rand(320, 650) * s, 90 * s, W() - 90 * s);
-    if (Math.abs(dest - bot.x) < 180 * s) { away = -away; dest = clamp(bot.x + away * rand(420, 700) * s, 90 * s, W() - 90 * s); }
+    let dest = clamp(bot.x + away * rand(320, 650) * D(), 90 * s, W() - 90 * s);
+    if (Math.abs(dest - bot.x) < 180 * D()) { away = -away; dest = clamp(bot.x + away * rand(420, 700) * D(), 90 * s, W() - 90 * s); }
     say(bot, pick(L.flee), 1600);
     bot.el.classList.toggle('left', dest < bot.x);
     const botRun = go(bot, dest, 330, 'run', id); botRun.catch(() => {});
@@ -548,7 +551,7 @@
   async function wander(id) {
     const s = S();
     let t = bot.x;
-    for (let i = 0; i < 10 && Math.abs(t - bot.x) < 250 * s; i++) t = rand(90 * s, W() - 90 * s);
+    for (let i = 0; i < 10 && Math.abs(t - bot.x) < 250 * D(); i++) t = rand(90 * s, W() - 90 * s);
     say(bot, pick(L.wander), 2200);
     await go(bot, t, 75, 'sneak', id);
     flash(bot, 'look', 1700);
@@ -558,8 +561,8 @@
   // ---------------- stolen desktop icons ----------------
   // These are COPIES of the pictures of your desktop icons. Your real icons and files are never moved.
   const stolen = [];   // { path, name, el, state: 'drop-in' | 'carried' | 'dropped' | 'returning', x, t0, from }
-  const iconH = () => 74 * S();
-  const carriedTop = () => H() - 6 - bot.y - 248 * S() - 44 * S();
+  const iconH = () => 74 * U();
+  const carriedTop = () => H() - 6 - bot.y - 248 * S() - 44 * U();
 
   function makeIcon(info) {
     const el = document.createElement('div'); el.className = 'dicon carried';
@@ -595,11 +598,11 @@
     if (Math.random() < 0.6) setTimeout(() => { if (!boss.held) { say(boss, pick(L.bossNotice), 1800); flash(boss, 'yell', 900); } }, 700);
     await sleep(500, id);
     let t = bot.x;
-    for (let i = 0; i < 10 && (Math.abs(t - bot.x) < 220 * s || Math.abs(t - boss.x) < 160 * s); i++) t = rand(90 * s, W() - 90 * s);
+    for (let i = 0; i < 10 && (Math.abs(t - bot.x) < 220 * D() || Math.abs(t - boss.x) < 160 * s); i++) t = rand(90 * s, W() - 90 * s);
     bot.el.classList.toggle('left', t < bot.x);
     await go(bot, t, 260, 'run', id);
     ic.state = 'dropped'; ic.el.classList.remove('carried'); ic.el.classList.add('dropped');
-    ic.x = clamp(bot.x + (Math.random() < 0.5 ? -1 : 1) * 95 * s, 40 * s, W() - 40 * s);
+    ic.x = clamp(bot.x + (Math.random() < 0.5 ? -1 : 1) * (60 * s + 45 * U()), 40 * U(), W() - 40 * U());
     flash(bot, 'wave', 1700);
     say(bot, pick(L.placed), 2000);
     wake(); savePositions();
@@ -651,10 +654,10 @@
     for (let i = 0; i < 40; i++) {
       const d = document.createElement('div');
       d.className = 'confetti';
-      const sz = rand(5, 10) * S();
+      const sz = rand(5, 10) * U();
       Object.assign(d.style, { width: sz + 'px', height: sz * 0.6 + 'px', background: pick(colors), borderRadius: '2px' });
       document.getElementById('world').appendChild(d);
-      const dx = rand(-160, 160) * S(), up = rand(80, 200) * S();
+      const dx = rand(-160, 160) * D(), up = rand(80, 200) * D();
       d.animate([
         { transform: `translate(${ox}px, ${oy}px) rotate(0)`, opacity: 1 },
         { transform: `translate(${ox + dx * 0.6}px, ${oy - up}px) rotate(${rand(180, 540)}deg)`, opacity: 1, offset: 0.35 },
@@ -754,9 +757,9 @@
       a.shadow.style.opacity = (bot.hidden && a === bot) ? 0 : 1 - lift * 0.6;
       // keep the speech bubble over the head and on screen
       const b = a.bubble, bw = b.offsetWidth, bh = b.offsetHeight;
-      const left = clamp(a.x - bw / 2, 4, W() - bw - 4);
+      const left = clamp(a.x - bw / 2, 4, W() - bw - 4);   // bubbles keep a readable size
       const carrying = a === bot && stolen.some(i => i.state === 'carried' || i.state === 'drop-in');
-      const top = Math.max(2, H() - 6 - a.y - (carrying ? 312 : 262) * s - bh);
+      const top = Math.max(2, H() - 6 - a.y - 262 * s - (carrying ? 50 * U() : 0) - 6 - bh);
       b.style.transform = '';
       b.style.bottom = 'auto';
       let finalTop = top;
@@ -773,15 +776,15 @@
       if (ic.state === 'carried') { x = bot.x; top = carriedTop(); }
       else if (ic.state === 'drop-in') {
         const t = Math.min(1, (now - ic.t0) / 550), target = carriedTop();
-        x = bot.x; top = -90 * s + (target + 90 * s) * t * t; active = true;
+        x = bot.x; top = -90 * U() + (target + 90 * U()) * t * t; active = true;
         if (t >= 1) ic.state = 'carried';
       } else if (ic.state === 'dropped') { x = ic.x; top = H() - 6 - iconH(); }
       else {   // returning: flies back up to the desktop
         const t = Math.min(1, (now - ic.t0) / 750);
-        x = ic.x; top = ic.from - (ic.from + 120 * s) * t * t; op = 1 - t * t; active = true;
+        x = ic.x; top = ic.from - (ic.from + 120 * U()) * t * t; op = 1 - t * t; active = true;
         if (t >= 1) { ic.el.remove(); ic.gone = true; }
       }
-      ic.el.style.transform = `translate(${x - 38 * s}px, ${top}px)`;
+      ic.el.style.transform = `translate(${x - 38 * U()}px, ${top}px)`;
       ic.el.style.opacity = op;
     }
     for (let i = stolen.length - 1; i >= 0; i--) if (stolen[i].gone) stolen.splice(i, 1);

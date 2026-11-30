@@ -10,7 +10,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 // ---------------- saved data ----------------
 const DATA_FILE = () => path.join(app.getPath('userData'), 'buddy-data.json');
-const DEFAULT_SETTINGS = { sensitivity: 65, sound: true, alwaysOnTop: true, size: 1, mischief: true, stealIcons: true, outfit: 'hoodie', pos: null };
+const DEFAULT_SETTINGS = { sensitivity: 65, sound: true, alwaysOnTop: true, size: 0.26, mischief: true, stealIcons: true, outfit: 'hoodie', pos: null };
 const DEFAULT_PROGRESS = { xp: 0, whips: 0, megas: 0, caught: 0, unlocked: ['hoodie'], seasonCounts: {} };
 let settings = { ...DEFAULT_SETTINGS };
 let progress = { ...DEFAULT_PROGRESS };
@@ -24,6 +24,8 @@ function load() {
   } catch (e) { /* first run */ }
   if (!progress.unlocked.includes('hoodie')) progress.unlocked.unshift('hoodie');
   if (!progress.unlocked.includes(settings.outfit)) settings.outfit = 'hoodie';
+  // v3.2: characters now default to desktop-icon size
+  if (!settings.sizeV2) { settings.size = 0.26; settings.sizeV2 = true; }
 }
 function save(now) {
   clearTimeout(saveTimer);
@@ -35,7 +37,8 @@ function save(now) {
 // A transparent, click-through strip along the bottom of the screen (just above the taskbar).
 function stripBounds() {
   const wa = screen.getPrimaryDisplay().workArea;
-  const h = Math.round(520 * settings.size);
+  // tall enough for the characters, a lift when you pick them up, and readable speech bubbles
+  const h = Math.round(Math.max(520 * settings.size, 230));
   return { x: wa.x, y: wa.y + wa.height - h, width: wa.width, height: h };
 }
 function pushSettings(extra = {}) { if (buddyWin) buddyWin.webContents.send('settings', { ...settings, ...extra }); }
@@ -191,7 +194,7 @@ function buildMenu() {
     { label: 'Bring them back to the corner', click: () => buddyWin.webContents.send('reset-positions') },
     { label: 'Return stolen icons', click: () => buddyWin.webContents.send('return-icons') },
     { type: 'separator' },
-    { label: 'Size', submenu: [radio('Tiny', 'size', 0.6), radio('Small', 'size', 0.8), radio('Normal', 'size', 1), radio('Big', 'size', 1.3), radio('Huge', 'size', 1.7)] },
+    { label: 'Size', submenu: [radio('Desktop icon', 'size', 0.26), radio('Small', 'size', 0.4), radio('Medium', 'size', 0.6), radio('Big', 'size', 1), radio('Huge', 'size', 1.4)] },
     { label: 'Clap sensitivity', submenu: [radio('Low (only loud claps)', 'sensitivity', 35), radio('Medium', 'sensitivity', 65), radio('High (quiet claps)', 'sensitivity', 85)] },
     toggle('Bot mischief (running away)', 'mischief'),
     toggle('Bot steals desktop icons (copies only)', 'stealIcons'),

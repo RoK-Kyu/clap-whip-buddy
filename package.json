@@ -1,6 +1,6 @@
 {
   "name": "clap-whip-buddy",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Clap and a chibi gamer whips his LLM bot into generating faster. A tiny transparent desktop buddy for Windows.",
   "main": "main.js",
   "author": "RoK-Kyu",
